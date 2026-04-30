@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LexAgent · 多Agent协作智能法律合同谈判与风险预警系统</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e1a;--surface:#111827;--surface2:#1a2235;--surface3:#1f2a40;
+  --border:#2a3550;--border2:#3a4a6a;
+  --text:#e8ecf4;--text2:#94a3b8;--text3:#64748b;
+  --primary:#6366f1;--primary-light:#818cf8;--primary-dark:#4f46e5;
+  --accent:#06b6d4;--accent-light:#22d3ee;
+  --success:#10b981;--warning:#f59e0b;--danger:#ef4444;--danger-light:#f87171;
+  --orange:#f97316;--pink:#ec4899;--purple:#a855f7;
+  --radius:12px;--radius-sm:8px;--radius-xs:6px;
+  --shadow:0 4px 24px rgba(0,0,0,.4);
+  --transition:all .25s cubic-bezier(.4,0,.2,1);
+}
+html{font-size:14px;scroll-behavior:smooth}
+body{font-family:'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;overflow:hidden;height:100vh}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--border2)}
+
+/* Layout */
+.app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:280px 1fr 360px;height:100vh}
+.header{grid-column:1/-1;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#0f172a 100%);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:56px;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--primary),var(--accent),transparent)}
+
+.sidebar{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+.main{background:var(--bg);overflow-y:auto;display:flex;flex-direction:column}
+.panel{background:var(--surface);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+
+/* Header */
+.logo{display:flex;align-items:center;gap:12px;z-index:1}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--primary),var(--accent));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#fff}
+.logo-text{font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--primary-light),var(--accent-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-sub{font-size:11px;color:var(--text3);letter-spacing:1px;text-transform:uppercase}
+
+.header-status{display:flex;align-items:center;gap:16px;z-index:1}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--success);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.header-badge{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 14px;font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px}
+.header-time{font-size:12px;color:var(--text3);font-variant-numeric:tabular-nums}
+
+/* Sidebar */
+.sidebar-header{padding:16px 20px 12px;border-bottom:1px solid var(--border)}
+.sidebar-title{font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:12px}
+
+.contract-list{flex:1;overflow-y:auto;padding:8px}
+.contract-item{padding:12px 16px;border-radius:var(--radius-sm);cursor:pointer;transition:var(--transition);margin-bottom:4px;border:1px solid transparent}
+.contract-item:hover{background:var(--surface2);border-color:var(--border)}
+.contract-item.active{background:linear-gradient(135deg,rgba(99,102,241,.15),rgba(6,182,212,.08));border-color:var(--primary);box-shadow:inset 3px 0 0 var(--primary)}
+.contract-item-title{font-size:13px;font-weight:600;margin-bottom:4px}
+.contract-item-meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text3)}
+.contract-status{padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;text-transform:uppercase}
+.status-negotiating{background:rgba(245,158,11,.15);color:var(--warning)}
+.status-draft{background:rgba(99,102,241,.15);color:var(--primary-light)}
+.status-review{background:rgba(6,182,212,.15);color:var(--accent)}
+.status-signed{background:rgba(16,185,129,.15);color:var(--success)}
+.status-risk{background:rgba(239,68,68,.15);color:var(--danger)}
+
+.sidebar-agents{padding:12px 20px;border-top:1px solid var(--border)}
+.agent-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.agent-chip{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--radius-xs);background:var(--surface2);transition:var(--transition)}
+.agent-chip:hover{background:var(--surface3)}
+.agent-avatar{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.agent-info{flex:1;min-width:0}
+.agent-name{font-size:12px;font-weight:600}
+.agent-role{font-size:10px;color:var(--text3)}
+.agent-status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* Main Content */
+.main-tabs{display:flex;gap:2px;padding:12px 24px 0;background:var(--surface);border-bottom:1px solid var(--border)}
+.main-tab{padding:10px 20px;font-size:13px;font-weight:500;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:var(--transition);border-radius:var(--radius-xs) var(--radius-xs) 0 0}
+.main-tab:hover{color:var(--text2);background:var(--surface2)}
+.main-tab.active{color:var(--primary-light);border-bottom-color:var(--primary);background:rgba(99,102,241,.05)}
+
+.main-content{flex:1;overflow-y:auto;padding:20px 24px}
+
+/* Contract Editor */
+.contract-editor{display:none;flex-direction:column;gap:20px;height:100%}
+.contract-editor.active{display:flex}
+
+.editor-toolbar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm)}
+.toolbar-btn{padding:6px 12px;border-radius:var(--radius-xs);border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:12px;cursor:pointer;transition:var(--transition);display:flex;align-items:center;gap:4px}
+.toolbar-btn:hover{background:var(--surface3);color:var(--text);border-color:var(--border2)}
+.toolbar-btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.toolbar-divider{width:1px;height:24px;background:var(--border)}
+
+.editor-body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:0}
+.editor-pane{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden}
+.editor-pane-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2)}
+.editor-pane-title{font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.editor-pane-badge{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600}
+.editor-textarea{flex:1;padding:16px;font-family:'Courier New',monospace;font-size:13px;line-height:1.8;background:transparent;color:var(--text);border:none;resize:none;outline:none}
+.editor-textarea::placeholder{color:var(--text3)}
+
+/* Clause Cards */
+.clause-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.clause-card{padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:var(--transition);position:relative}
+.clause-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.clause-card.risk-high{border-left:3px solid var(--danger)}
+.clause-card.risk-medium{border-left:3px solid var(--warning)}
+.clause-card.risk-low{border-left:3px solid var(--success)}
+.clause-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.clause-title{font-size:13px;font-weight:600}
+.clause-risk{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600}
+.risk-high-badge{background:rgba(239,68,68,.15);color:var(--danger)}
+.risk-medium-badge{background:rgba(245,158,11,.15);color:var(--warning)}
+.risk-low-badge{background:rgba(16,185,129,.15);color:var(--success)}
+.clause-text{font-size:12px;color:var(--text2);line-height:1.6}
+.clause-agents{display:flex;gap:4px;margin-top:8px}
+.clause-agent-tag{font-size:10px;padding:2px 6px;border-radius:4px;background:var(--surface3);color:var(--text3)}
+
+/* Risk Dashboard */
+.risk-dashboard{display:none;flex-direction:column;gap:16px;height:100%}
+.risk-dashboard.active{display:flex}
+
+.risk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.risk-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden}
+.risk-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.risk-card.critical::before{background:var(--danger)}
+.risk-card.high::before{background:var(--orange)}
+.risk-card.medium::before{background:var(--warning)}
+.risk-card.low::before{background:var(--success)}
+.risk-card-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.risk-card-value{font-size:28px;font-weight:700;margin-bottom:4px}
+.risk-card.critical .risk-card-value{color:var(--danger)}
+.risk-card.high .risk-card-value{color:var(--orange)}
+.risk-card.medium .risk-card-value{color:var(--warning)}
+.risk-card.low .risk-card-value{color:var(--success)}
+.risk-card-desc{font-size:11px;color:var(--text3)}
+
+.risk-chart-area{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;flex:1}
+.risk-chart-title{font-size:14px;font-weight:600;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+.risk-bars{display:flex;flex-direction:column;gap:12px}
+.risk-bar-item{display:flex;align-items:center;gap:12px}
+.risk-bar-label{width:120px;font-size:12px;color:var(--text2);text-align:right;flex-shrink:0}
+.risk-bar-track{flex:1;height:24px;background:var(--surface2);border-radius:12px;overflow:hidden;position:relative}
+.risk-bar-fill{height:100%;border-radius:12px;transition:width 1s cubic-bezier(.4,0,.2,1);position:relative;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-size:10px;font-weight:600;color:rgba(255,255,255,.9)}
+
+.risk-issues{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.risk-issues-header{padding:14px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+.risk-issue-item{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:12px;transition:var(--transition)}
+.risk-issue-item:hover{background:var(--surface2)}
+.risk-issue-item:last-child{border-bottom:none}
+.issue-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.issue-icon.critical{background:rgba(239,68,68,.15)}
+.issue-icon.high{background:rgba(249,115,22,.15)}
+.issue-icon.medium{background:rgba(245,158,11,.15)}
+.issue-content{flex:1;min-width:0}
+.issue-title{font-size:13px;font-weight:600;margin-bottom:2px}
+.issue-desc{font-size:11px;color:var(--text3)}
+.issue-clause{font-size:10px;color:var(--primary-light);margin-top:4px}
+
+/* Negotiation */
+.negotiation-view{display:none;flex-direction:column;gap:16px;height:100%}
+.negotiation-view.active{display:flex}
+
+.neg-timeline{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.neg-timeline-title{font-size:13px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.neg-rounds{display:flex;gap:4px;align-items:flex-end;height:120px;padding:0 8px}
+.neg-round{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.neg-round-bar{width:100%;border-radius:4px 4px 0 0;transition:height .6s cubic-bezier(.4,0,.2,1);min-height:4px}
+.neg-round-label{font-size:10px;color:var(--text3)}
+
+.neg-chat{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden}
+.neg-chat-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2)}
+.neg-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.neg-msg{display:flex;gap:10px;max-width:85%;animation:msgIn .3s ease}
+.neg-msg.left{align-self:flex-start}
+.neg-msg.right{align-self:flex-end;flex-direction:row-reverse}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.neg-msg-avatar{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.neg-msg-bubble{padding:10px 14px;border-radius:12px;font-size:12px;line-height:1.7}
+.neg-msg.left .neg-msg-bubble{background:var(--surface2);border:1px solid var(--border);border-bottom-left-radius:4px}
+.neg-msg.right .neg-msg-bubble{background:linear-gradient(135deg,var(--primary-dark),var(--primary));border-bottom-right-radius:4px}
+.neg-msg-meta{font-size:10px;color:var(--text3);margin-top:4px}
+
+.neg-input-area{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;background:var(--surface2)}
+.neg-input{flex:1;padding:10px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;outline:none;transition:var(--transition)}
+.neg-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+.neg-send-btn{padding:10px 20px;border-radius:var(--radius-sm);border:none;background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:var(--transition)}
+.neg-send-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.4)}
+
+/* AI Agent Panel */
+.panel-header{padding:16px 20px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.panel-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+.panel-subtitle{font-size:11px;color:var(--text3);margin-top:2px}
+
+.panel-tabs{display:flex;padding:0 20px;border-bottom:1px solid var(--border)}
+.panel-tab{padding:10px 14px;font-size:12px;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;transition:var(--transition)}
+.panel-tab.active{color:var(--primary-light);border-bottom-color:var(--primary)}
+.panel-tab:hover{color:var(--text2)}
+
+.panel-content{flex:1;overflow-y:auto;padding:16px 20px}
+.panel-section{display:none;flex-direction:column;gap:12px}
+.panel-section.active{display:flex}
+
+/* Agent Activity */
+.agent-activity{display:flex;flex-direction:column;gap:8px}
+.activity-item{display:flex;gap:10px;padding:10px 12px;background:var(--surface2);border-radius:var(--radius-sm);border:1px solid var(--border);animation:slideIn .3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
+.activity-avatar{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.activity-body{flex:1;min-width:0}
+.activity-agent{font-size:11px;font-weight:600;margin-bottom:2px}
+.activity-text{font-size:12px;color:var(--text2);line-height:1.5}
+.activity-time{font-size:10px;color:var(--text3);margin-top:4px}
+
+/* Suggestions */
+.suggestion-card{padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);transition:var(--transition)}
+.suggestion-card:hover{border-color:var(--primary);background:rgba(99,102,241,.05)}
+.suggestion-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.suggestion-type{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600}
+.type-improve{background:rgba(99,102,241,.15);color:var(--primary-light)}
+.type-risk{background:rgba(239,68,68,.15);color:var(--danger)}
+.type-legal{background:rgba(6,182,212,.15);color:var(--accent)}
+.type-compliance{background:rgba(168,85,247,.15);color:var(--purple)}
+.suggestion-agent{font-size:10px;color:var(--text3)}
+.suggestion-text{font-size:12px;color:var(--text2);line-height:1.6}
+.suggestion-actions{display:flex;gap:6px;margin-top:10px}
+.suggestion-btn{padding:5px 12px;border-radius:var(--radius-xs);border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:11px;cursor:pointer;transition:var(--transition)}
+.suggestion-btn:hover{background:var(--surface3);color:var(--text)}
+.suggestion-btn.accept{background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.3);color:var(--success)}
+.suggestion-btn.accept:hover{background:rgba(16,185,129,.25)}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-item{padding:12px;background:var(--surface2);border-radius:var(--radius-sm);border:1px solid var(--border)}
+.stat-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.stat-value{font-size:18px;font-weight:700}
+.stat-change{font-size:10px;margin-top:2px}
+.stat-change.up{color:var(--success)}
+.stat-change.down{color:var(--danger)}
+
+/* New Contract Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:100;animation:fadeIn .2s}
+.modal-overlay.active{display:flex}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);width:520px;max-height:80vh;overflow-y:auto;box-shadow:var(--shadow);animation:modalIn .3s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-size:16px;font-weight:700}
+.modal-close{width:32px;height:32px;border-radius:8px;border:none;background:var(--surface2);color:var(--text3);cursor:pointer;font-size:16px;transition:var(--transition);display:flex;align-items:center;justify-content:center}
+.modal-close:hover{background:var(--surface3);color:var(--text)}
+.modal-body{padding:20px 24px}
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px}
+.form-input,.form-select,.form-textarea{width:100%;padding:10px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:13px;outline:none;transition:var(--transition)}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+.form-textarea{min-height:80px;resize:vertical;font-family:inherit}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-footer{padding:16px 24px 20px;display:flex;justify-content:flex-end;gap:8px}
+.btn{padding:10px 20px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;transition:var(--transition)}
+.btn:hover{background:var(--surface3);color:var(--text)}
+.btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary-dark));border-color:var(--primary);color:#fff}
+.btn-primary:hover{box-shadow:0 4px 12px rgba(99,102,241,.4)}
+
+/* Analysis Progress */
+.analysis-progress{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;display:none}
+.analysis-progress.active{display:block}
+.progress-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.progress-title{font-size:13px;font-weight:600}
+.progress-pct{font-size:13px;font-weight:700;color:var(--primary-light)}
+.progress-bar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--accent));border-radius:3px;transition:width .5s ease;width:0%}
+.progress-agents{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.progress-agent{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text3);padding:4px 8px;background:var(--surface2);border-radius:var(--radius-xs)}
+.progress-agent.done{color:var(--success)}
+.progress-agent.active{color:var(--primary-light)}
+.progress-agent .spinner{width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Responsive */
+@media(max-width:1200px){.app{grid-template-columns:240px 1fr 320px}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.sidebar,.panel{display:none}}
+
+/* Animations */
+.fade-in{animation:fadeIn .3s ease}
+.typing-dots{display:flex;gap:4px;padding:4px 0}
+.typing-dots span{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:typing 1.4s infinite}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes typing{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-6px);opacity:1}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">⚖</div>
+      <div>
+        <div class="logo-text">LexAgent</div>
+        <div class="logo-sub">Multi-Agent Legal AI</div>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="header-badge"><span class="status-dot"></span> 5 个Agent在线</div>
+      <div class="header-badge">📋 3 份合同进行中</div>
+      <div class="header-time" id="headerTime">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title">📂 合同列表</div>
+    </div>
+    <div class="contract-list" id="contractList"></div>
+
+    <div class="sidebar-agents">
+      <div class="sidebar-title">🤖 Agent团队</div>
+      <div class="agent-list" id="agentList"></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="main-tabs">
+      <div class="main-tab active" data-tab="editor">📝 合同编辑</div>
+      <div class="main-tab" data-tab="risk">⚠️ 风险预警</div>
+      <div class="main-tab" data-tab="negotiation">🤝 谈判模拟</div>
+    </div>
+
+    <div class="main-content">
+      <!-- Analysis Progress -->
+      <div class="analysis-progress" id="analysisProgress">
+        <div class="progress-header">
+          <div class="progress-title">🔄 Agent协作分析中...</div>
+          <div class="progress-pct" id="progressPct">0%</div>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-agents" id="progressAgents"></div>
+      </div>
+
+      <!-- Contract Editor -->
+      <div class="contract-editor active" id="editorView">
+        <div class="editor-toolbar">
+          <button class="toolbar-btn active">📄 原文</button>
+          <button class="toolbar-btn" onclick="startAnalysis()">🔍 AI分析</button>
+          <button class="toolbar-btn" onclick="runRiskScan()">⚠️ 风险扫描</button>
+          <div class="toolbar-divider"></div>
+          <button class="toolbar-btn">📋 模板</button>
+          <button class="toolbar-btn">🔄 版本对比</button>
+          <button class="toolbar-btn">📤 导出</button>
+        </div>
+        <div class="editor-body">
+          <div class="editor-pane">
+            <div class="editor-pane-header">
+              <div class="editor-pane-title">📝 合同文本</div>
+              <span class="editor-pane-badge" style="background:rgba(99,102,241,.15);color:var(--primary-light)">v2.3</span>
+            </div>
+            <textarea class="editor-textarea" id="contractText" placeholder="在此输入或粘贴合同文本..."></textarea>
+          </div>
+          <div class="editor-pane">
+            <div class="editor-pane-header">
+              <div class="editor-pane-title">📑 条款分析</div>
+              <span class="editor-pane-badge" id="clauseCount" style="background:rgba(6,182,212,.15);color:var(--accent)">0 条款</span>
+            </div>
+            <div class="clause-list" id="clauseList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Risk Dashboard -->
+      <div class="risk-dashboard" id="riskView">
+        <div class="risk-grid" id="riskGrid"></div>
+        <div class="risk-chart-area">
+          <div class="risk-chart-title">📊 各维度风险评分</div>
+          <div class="risk-bars" id="riskBars"></div>
+        </div>
+        <div class="risk-issues" id="riskIssues">
+          <div class="risk-issues-header">
+            <span>🚨 风险事项详情</span>
+            <span id="issueCount" style="font-size:12px;color:var(--text3)">0 项</span>
+          </div>
+          <div id="issueList"></div>
+        </div>
+      </div>
+
+      <!-- Negotiation -->
+      <div class="negotiation-view" id="negotiationView">
+        <div class="neg-timeline">
+          <div class="neg-timeline-title">📈 谈判回合进度</div>
+          <div class="neg-rounds" id="negRounds"></div>
+        </div>
+        <div class="neg-chat">
+          <div class="neg-chat-header">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:13px;font-weight:600">💬 谈判对话</span>
+              <span style="font-size:11px;color:var(--text3)">回合 <span id="negRoundNum">3</span>/6</span>
+            </div>
+            <button class="toolbar-btn" onclick="simulateNegotiation()" style="font-size:11px">▶ 模拟下一轮</button>
+          </div>
+          <div class="neg-messages" id="negMessages"></div>
+          <div class="neg-input-area">
+            <input class="neg-input" id="negInput" placeholder="输入您的谈判策略或指令..." />
+            <button class="neg-send-btn" onclick="sendNegMessage()">发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Right Panel -->
+  <aside class="panel">
+    <div class="panel-header">
+      <div class="panel-title">🧠 AI Agent 控制台</div>
+      <div class="panel-subtitle">实时协作分析与建议</div>
+    </div>
+    <div class="panel-tabs">
+      <div class="panel-tab active" data-panel="activity">动态</div>
+      <div class="panel-tab" data-panel="suggestions">建议</div>
+      <div class="panel-tab" data-panel="stats">统计</div>
+    </div>
+    <div class="panel-content">
+      <!-- Activity -->
+      <div class="panel-section active" id="panelActivity">
+        <div class="agent-activity" id="activityFeed"></div>
+      </div>
+
+      <!-- Suggestions -->
+      <div class="panel-section" id="panelSuggestions"></div>
+
+      <!-- Stats -->
+      <div class="panel-section" id="panelStats">
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- New Contract Modal -->
+<div class="modal-overlay" id="newContractModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📝 新建合同</div>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">合同名称</label>
+        <input class="form-input" id="newContractName" placeholder="例：XX公司技术服务合同" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">合同类型</label>
+          <select class="form-select" id="newContractType">
+            <option>技术服务合同</option>
+            <option>采购合同</option>
+            <option>合作协议</option>
+            <option>劳动合同</option>
+            <option>租赁合同</option>
+            <option>知识产权许可</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">风险等级</label>
+          <select class="form-select" id="newContractRisk">
+            <option>标准</option>
+            <option>高风险</option>
+            <option>低风险</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">甲方</label>
+        <input class="form-input" id="newContractPartyA" placeholder="甲方公司名称" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">乙方</label>
+        <input class="form-input" id="newContractPartyB" placeholder="乙方公司名称" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">合同摘要</label>
+        <textarea class="form-textarea" id="newContractSummary" placeholder="简要描述合同主要内容..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="createContract()">创建并启动AI分析</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== DATA ==========
+const AGENTS = [
+  { id:'draft', name:'起草Agent', role:'合同起草与结构优化', icon:'✍️', color:'#6366f1', bg:'rgba(99,102,241,.15)' },
+  { id:'legal', name:'法务Agent', role:'法律条款审查', icon:'⚖️', color:'#06b6d4', bg:'rgba(6,182,212,.15)' },
+  { id:'risk', name:'风险Agent', role:'风险评估与预警', icon:'🛡️', color:'#ef4444', bg:'rgba(239,68,68,.15)' },
+  { id:'negotiate', name:'谈判Agent', role:'谈判策略与博弈分析', icon:'🤝', color:'#f59e0b', bg:'rgba(245,158,11,.15)' },
+  { id:'comply', name:'合规Agent', role:'法规合规性检查', icon:'📋', color:'#a855f7', bg:'rgba(168,85,247,.15)' }
+];
+
+const CONTRACTS = [
+  { id:1, name:'AIGC平台技术服务协议', partyA:'星辰科技有限公司', partyB:'云智数据服务公司', type:'技术服务合同', status:'negotiating', statusText:'谈判中', risk:72, date:'2026-04-28',
+    text:`第一条 服务内容\n甲方委托乙方提供AIGC平台的技术开发与运维服务，包括但不限于：\n1.1 大语言模型API接口开发与部署\n1.2 内容生成质量监控系统搭建\n1.3 数据安全与合规审计模块开发\n1.4 系统运维与7×24小时技术支持\n\n第二条 服务期限\n本合同服务期限为12个月，自2026年5月1日起至2027年4月30日止。\n\n第三条 服务费用\n3.1 技术开发费用：人民币180万元\n3.2 年度运维费用：人民币60万元\n3.3 付款方式：分四期支付，每季度末支付25%\n\n第四条 知识产权\n4.1 本合同项下开发的软件著作权归甲方所有\n4.2 乙方保留在不泄露甲方商业秘密的前提下使用通用技术方案的权利\n4.3 乙方不得将为甲方开发的定制化模块用于其他客户\n\n第五条 保密条款\n5.1 双方对本合同涉及的商业秘密负有保密义务\n5.2 保密期限为合同终止后3年\n5.3 违约方需支付合同总金额30%的违约金\n\n第六条 数据安全\n6.1 乙方需通过等保三级认证\n6.2 数据存储位置限于中国境内\n6.3 发生数据泄露需在24小时内通知甲方\n\n第七条 违约责任\n7.1 任何一方违约需赔偿对方直接损失\n7.2 延迟交付超过30天，甲方有权解除合同\n7.3 违约金上限为合同总金额的50%\n\n第八条 争议解决\n8.1 本合同适用中华人民共和国法律\n8.2 争议提交北京仲裁委员会仲裁`,
+    clauses:[
+      { title:'服务范围定义', risk:'medium', text:'AIGC平台服务范围描述较为宽泛，建议细化交付物清单和验收标准', agents:['法务Agent','起草Agent'] },
+      { title:'知识产权归属', risk:'high', text:'通用技术方案权利保留条款可能引发后续纠纷，建议明确界定"通用技术方案"的范围', agents:['法务Agent','风险Agent'] },
+      { title:'数据安全合规', risk:'medium', text:'等保三级要求合理，但缺少数据跨境传输限制和AI模型训练数据的合规条款', agents:['合规Agent','风险Agent'] },
+      { title:'保密期限', risk:'low', text:'3年保密期限符合行业惯例，违约金比例适当', agents:['法务Agent'] },
+      { title:'违约责任', risk:'high', text:'50%违约金上限过高，可能被认定为惩罚性违约金而影响执行', agents:['法务Agent','风险Agent'] },
+      { title:'争议解决', risk:'low', text:'仲裁条款清晰明确，适用法律选择恰当', agents:['合规Agent'] },
+      { title:'AI伦理合规', risk:'high', text:'缺少AI生成内容的伦理审查、偏见检测和透明度义务条款，不符合《生成式AI管理办法》要求', agents:['合规Agent','风险Agent'] },
+      { title:'付款条件', risk:'medium', text:'分四期支付比例均等，建议与里程碑交付挂钩以降低财务风险', agents:['谈判Agent','风险Agent'] }
+    ],
+    risks:{ critical:2, high:3, medium:4, low:3 },
+    riskDimensions:[
+      { name:'法律合规', score:65, color:'var(--warning)' },
+      { name:'财务风险', score:55, color:'var(--orange)' },
+      { name:'数据安全', score:78, color:'var(--danger)' },
+      { name:'知识产权', score:82, color:'var(--danger)' },
+      { name:'履约能力', score:40, color:'var(--success)' },
+      { name:'AI伦理', score:88, color:'var(--danger)' }
+    ]
+  },
+  { id:2, name:'跨境数据处理合作协议', partyA:'星辰科技有限公司', partyB:'Global Data Solutions Ltd.', type:'合作协议', status:'review', statusText:'审查中', risk:85, date:'2026-04-25',
+    text:`第一条 合作目的\n双方就跨境数据处理与分析服务达成合作...\n\n第二条 数据处理范围\n2.1 用户行为数据分析\n2.2 市场趋势预测模型训练\n2.3 多语言NLP模型优化\n\n第三条 数据跨境传输\n3.1 数据出境需通过安全评估\n3.2 遵循GDPR及中国《个人信息保护法》`,
+    clauses:[
+      { title:'数据出境合规', risk:'critical', text:'跨境数据传输需通过网信办安全评估，当前条款缺少具体评估流程和责任划分', agents:['合规Agent','风险Agent'] },
+      { title:'GDPR合规', risk:'high', text:'涉及欧盟用户数据需明确数据控制者与处理者角色', agents:['合规Agent'] }
+    ],
+    risks:{ critical:1, high:2, medium:1, low:0 },
+    riskDimensions:[
+      { name:'法律合规', score:90, color:'var(--danger)' },
+      { name:'数据安全', score:85, color:'var(--danger)' },
+      { name:'跨境合规', score:92, color:'var(--danger)' },
+      { name:'财务风险', score:35, color:'var(--success)' }
+    ]
+  },
+  { id:3, name:'员工竞业限制补充协议', partyA:'星辰科技有限公司', partyB:'核心技术团队', type:'劳动合同', status:'draft', statusText:'起草中', risk:45, date:'2026-04-30',
+    text:`第一条 竞业限制范围\n1.1 限制期限：离职后12个月\n1.2 限制地域：全国范围\n1.3 竞业范围：AI、大数据、云计算行业`,
+    clauses:[
+      { title:'竞业范围过宽', risk:'medium', text:'"AI、大数据、云计算行业"范围过宽，可能被法院认定为不合理限制', agents:['法务Agent','合规Agent'] },
+      { title:'经济补偿', risk:'low', text:'建议明确竞业限制补偿金标准（不低于月均工资30%）', agents:['法务Agent'] }
+    ],
+    risks:{ critical:0, high:0, medium:2, low:1 },
+    riskDimensions:[
+      { name:'劳动合规', score:45, color:'var(--warning)' },
+      { name:'执行风险', score:38, color:'var(--success)' }
+    ]
+  }
+];
+
+let currentContract = CONTRACTS[0];
+let activities = [];
+let suggestions = [];
+
+// ========== INIT ==========
+function init(){
+  renderContractList();
+  renderAgentList();
+  selectContract(CONTRACTS[0]);
+  updateTime();
+  setInterval(updateTime,1000);
+  initTabs();
+  generateSuggestions();
+  renderNegTimeline();
+  renderNegMessages();
+  renderStats();
+}
+
+function updateTime(){
+  const now = new Date();
+  document.getElementById('headerTime').textContent = now.toLocaleTimeString('zh-CN',{hour12:false});
+}
+
+// ========== CONTRACTS ==========
+function renderContractList(){
+  const el = document.getElementById('contractList');
+  el.innerHTML = CONTRACTS.map(c=>`
+    <div class="contract-item ${c.id===currentContract?.id?'active':''}" onclick="selectContract(CONTRACTS.find(x=>x.id===${c.id}))">
+      <div class="contract-item-title">${c.name}</div>
+      <div class="contract-item-meta">
+        <span class="contract-status status-${c.status}">${c.statusText}</span>
+        <span>风险 ${c.risk}%</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectContract(c){
+  currentContract = c;
+  renderContractList();
+  document.getElementById('contractText').value = c.text;
+  renderClauses(c);
+  renderRiskDashboard(c);
+  addActivity('system',`已切换至合同：${c.name}`);
+}
+
+function renderClauses(c){
+  const el = document.getElementById('clauseList');
+  document.getElementById('clauseCount').textContent = c.clauses.length + ' 条款';
+  el.innerHTML = c.clauses.map(cl=>`
+    <div class="clause-card risk-${cl.risk}">
+      <div class="clause-header">
+        <span class="clause-title">${cl.title}</span>
+        <span class="clause-risk risk-${cl.risk}-badge">${cl.risk==='critical'?'严重':cl.risk==='high'?'高风险':cl.risk==='medium'?'中风险':'低风险'}</span>
+      </div>
+      <div class="clause-text">${cl.text}</div>
+      <div class="clause-agents">${cl.agents.map(a=>`<span class="clause-agent-tag">${a}</span>`).join('')}</div>
+    </div>
+  `).join('');
+}
+
+// ========== AGENTS ==========
+function renderAgentList(){
+  document.getElementById('agentList').innerHTML = AGENTS.map(a=>`
+    <div class="agent-chip">
+      <div class="agent-avatar" style="background:${a.bg}">${a.icon}</div>
+      <div class="agent-info">
+        <div class="agent-name">${a.name}</div>
+        <div class="agent-role">${a.role}</div>
+      </div>
+      <div class="agent-status-dot" style="background:var(--success)"></div>
+    </div>
+  `).join('');
+}
+
+// ========== RISK DASHBOARD ==========
+function renderRiskDashboard(c){
+  // Summary cards
+  const grid = document.getElementById('riskGrid');
+  const riskData = [
+    { level:'critical', label:'严重风险', value:c.risks.critical, desc:'需立即处理' },
+    { level:'high', label:'高风险', value:c.risks.high, desc:'建议优先处理' },
+    { level:'medium', label:'中风险', value:c.risks.medium, desc:'建议关注' },
+    { level:'low', label:'低风险', value:c.risks.low, desc:'可接受范围' }
+  ];
+  grid.innerHTML = riskData.map(r=>`
+    <div class="risk-card ${r.level}">
+      <div class="risk-card-label">${r.label}</div>
+      <div class="risk-card-value">${r.value}</div>
+      <div class="risk-card-desc">${r.desc}</div>
+    </div>
+  `).join('');
+
+  // Risk bars
+  const bars = document.getElementById('riskBars');
+  bars.innerHTML = c.riskDimensions.map(d=>`
+    <div class="risk-bar-item">
+      <div class="risk-bar-label">${d.name}</div>
+      <div class="risk-bar-track">
+        <div class="risk-bar-fill" style="width:0%;background:${d.color}" data-width="${d.score}%">${d.score}%</div>
+      </div>
+    </div>
+  `).join('');
+
+  // Issues
+  const issueList = document.getElementById('issueList');
+  const issues = c.clauses.filter(cl=>cl.risk==='critical'||cl.risk==='high');
+  document.getElementById('issueCount').textContent = issues.length + ' 项';
+  issueList.innerHTML = issues.map(cl=>`
+    <div class="risk-issue-item">
+      <div class="issue-icon ${cl.risk}">${cl.risk==='critical'?'🔴':'🟠'}</div>
+      <div class="issue-content">
+        <div class="issue-title">${cl.title}</div>
+        <div class="issue-desc">${cl.text}</div>
+        <div class="issue-clause">负责Agent: ${cl.agents.join(' · ')}</div>
+      </div>
+    </div>
+  `).join('');
+
+  // Animate bars
+  setTimeout(()=>{
+    document.querySelectorAll('.risk-bar-fill').forEach(el=>{
+      el.style.width = el.dataset.width;
+    });
+  },100);
+}
+
+// ========== TABS ==========
+function initTabs(){
+  document.querySelectorAll('.main-tab').forEach(tab=>{
+    tab.addEventListener('click',()=>{
+      document.querySelectorAll('.main-tab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      const t = tab.dataset.tab;
+      document.getElementById('editorView').classList.toggle('active',t==='editor');
+      document.getElementById('riskView').classList.toggle('active',t==='risk');
+      document.getElementById('negotiationView').classList.toggle('active',t==='negotiation');
+      if(t==='risk'&&currentContract) renderRiskDashboard(currentContract);
+    });
+  });
+
+  document.querySelectorAll('.panel-tab').forEach(tab=>{
+    tab.addEventListener('click',()=>{
+      document.querySelectorAll('.panel-tab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      const t = tab.dataset.panel;
+      document.getElementById('panelActivity').classList.toggle('active',t==='activity');
+      document.getElementById('panelSuggestions').classList.toggle('active',t==='suggestions');
+      document.getElementById('panelStats').classList.toggle('active',t==='stats');
+    });
+  });
+}
+
+// ========== ANALYSIS ==========
+function startAnalysis(){
+  const progress = document.getElementById('analysisProgress');
+  const fill = document.getElementById('progressFill');
+  const pct = document.getElementById('progressPct');
+  const agentsEl = document.getElementById('progressAgents');
+
+  progress.classList.add('active');
+  fill.style.width = '0%';
+  pct.textContent = '0%';
+
+  const steps = [
+    { agent:'起草Agent', time:800, text:'正在分析合同结构与条款完整性...' },
+    { agent:'法务Agent', time:1600, text:'正在审查法律条款合规性...' },
+    { agent:'风险Agent', time:2400, text:'正在评估各维度风险指标...' },
+    { agent:'合规Agent', time:3200, text:'正在检查法规合规性...' },
+    { agent:'谈判Agent', time:4000, text:'正在生成谈判策略建议...' }
+  ];
+
+  agentsEl.innerHTML = AGENTS.map(a=>`<div class="progress-agent" id="prog-${a.id}"><div class="spinner"></div>${a.name}</div>`).join('');
+
+  steps.forEach((s,i)=>{
+    setTimeout(()=>{
+      const pctVal = Math.round(((i+1)/steps.length)*100);
+      fill.style.width = pctVal+'%';
+      pct.textContent = pctVal+'%';
+      const el = document.getElementById('prog-'+AGENTS[i].id);
+      el.classList.remove('active');
+      el.classList.add('done');
+      el.querySelector('.spinner').style.display='none';
+      el.innerHTML = '✅ '+AGENTS[i].name;
+      if(i<steps.length-1) document.getElementById('prog-'+AGENTS[i+1].id).classList.add('active');
+      addActivity(AGENTS[i].id, s.text);
+    },s.time);
+  });
+
+  setTimeout(()=>{
+    progress.classList.remove('active');
+    addActivity('system','✅ 分析完成！发现 '+currentContract.clauses.length+' 个条款，'+(currentContract.risks.critical+currentContract.risks.high)+' 项高风险事项');
+    generateSuggestions();
+  },5000);
+}
+
+function runRiskScan(){
+  addActivity('risk','🔍 启动全面风险扫描...');
+  document.querySelectorAll('.main-tab')[1].click();
+  setTimeout(()=>{
+    addActivity('risk','⚠️ 风险扫描完成，发现 '+currentContract.risks.critical+' 项严重风险');
+    renderRiskDashboard(currentContract);
+  },1500);
+}
+
+// ========== NEGOTIATION ==========
+const NEG_ROUNDS = [
+  { score:60, color:'var(--primary)' },
+  { score:72, color:'var(--accent)' },
+  { score:68, color:'var(--warning)' },
+  { score:80, color:'var(--success)' },
+  { score:75, color:'var(--primary)' },
+  { score:85, color:'var(--success)' }
+];
+
+function renderNegTimeline(){
+  document.getElementById('negRounds').innerHTML = NEG_ROUNDS.map((r,i)=>`
+    <div class="neg-round">
+      <div class="neg-round-bar" style="height:${r.score}%;background:${r.color};opacity:${i<3?1:.3}"></div>
+      <div class="neg-round-label">R${i+1}</div>
+    </div>
+  `).join('');
+}
+
+const NEG_MESSAGES = [
+  { agent:'谈判Agent', side:'left', avatar:'🤝', bg:'rgba(245,158,11,.15)', text:'基于前三轮谈判分析，甲方在知识产权条款上让步空间约15%。建议在第四轮聚焦"通用技术方案"的定义边界。', time:'14:32' },
+  { agent:'法务Agent', side:'left', avatar:'⚖️', bg:'rgba(6,182,212,.15)', text:'建议将"通用技术方案"修改为"乙方在签约前已独立开发的、不包含甲方专有数据的通用算法模块"，既保护甲方利益又给予乙方合理空间。', time:'14:33' },
+  { agent:'风险Agent', side:'left', avatar:'🛡️', bg:'rgba(239,68,68,.15)', text:'⚠️ 风险提醒：50%违约金上限条款在司法实践中可能被调减。建议改为"以实际损失为基础，上限不超过合同总额的30%"。', time:'14:34' },
+  { agent:'用户', side:'right', avatar:'👤', bg:'rgba(99,102,241,.15)', text:'同意法务Agent的建议。关于违约金，我倾向于30%上限，同时增加恶意违约的加重条款。', time:'14:35' },
+  { agent:'谈判Agent', side:'left', avatar:'🤝', bg:'rgba(245,158,11,.15)', text:'好的。已生成修改建议：\n1. 知识产权条款4.2修改为精确定义\n2. 违约金上限调整为30%\n3. 新增恶意违约双倍赔偿条款\n\n预测对方接受概率：78%', time:'14:36' }
+];
+
+function renderNegMessages(){
+  const el = document.getElementById('negMessages');
+  el.innerHTML = NEG_MESSAGES.map(m=>`
+    <div class="neg-msg ${m.side}">
+      <div class="neg-msg-avatar" style="background:${m.bg}">${m.avatar}</div>
+      <div>
+        <div class="neg-msg-bubble">${m.text.replace(/\n/g,'<br>')}</div>
+        <div class="neg-msg-meta">${m.agent} · ${m.time}</div>
+      </div>
+    </div>
+  `).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function simulateNegotiation(){
+  const el = document.getElementById('negMessages');
+  const typing = document.createElement('div');
+  typing.className = 'neg-msg left';
+  typing.innerHTML = `<div class="neg-msg-avatar" style="background:rgba(168,85,247,.15)">📋</div><div><div class="neg-msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div><div class="neg-msg-meta">合规Agent · 输入中...</div></div>`;
+  el.appendChild(typing);
+  el.scrollTop = el.scrollHeight;
+
+  setTimeout(()=>{
+    typing.remove();
+    const msg = { agent:'合规Agent', side:'left', avatar:'📋', bg:'rgba(168,85,247,.15)', text:'合规性检查完成。新增的AI伦理条款符合《生成式AI服务管理暂行办法》要求。建议在合同附件中增加AI内容标识义务的具体执行规范。\n\n整体合规评分：从65分提升至82分 ✅', time:'14:38' };
+    el.innerHTML += `
+      <div class="neg-msg ${msg.side}">
+        <div class="neg-msg-avatar" style="background:${msg.bg}">${msg.avatar}</div>
+        <div>
+          <div class="neg-msg-bubble">${msg.text.replace(/\n/g,'<br>')}</div>
+          <div class="neg-msg-meta">${msg.agent} · ${msg.time}</div>
+        </div>
+      </div>
+    `;
+    el.scrollTop = el.scrollHeight;
+    addActivity('comply','合规性检查完成，评分提升至82分');
+  },2000);
+}
+
+function sendNegMessage(){
+  const input = document.getElementById('negInput');
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = '';
+  const el = document.getElementById('negMessages');
+  const now = new Date();
+  el.innerHTML += `
+    <div class="neg-msg right">
+      <div class="neg-msg-avatar" style="background:rgba(99,102,241,.15)">👤</div>
+      <div>
+        <div class="neg-msg-bubble">${text}</div>
+        <div class="neg-msg-meta">您 · ${now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</div>
+      </div>
+    </div>
+  `;
+  el.scrollTop = el.scrollHeight;
+
+  // AI response
+  setTimeout(()=>{
+    const responses = [
+      '收到您的指令。正在分析对方可能的回应策略...\n\n基于博弈模型预测，该策略的成功概率约为72%。建议准备备选方案以应对对方的反提案。',
+      '理解。正在整合各Agent的分析结果...\n\n法务Agent确认修改方案合法合规，风险Agent评估新条款风险降低15个百分点。',
+      '已记录您的决策。谈判Agent建议在此基础上推进下一轮谈判，聚焦付款条件与里程碑挂钩的细化方案。'
+    ];
+    const resp = responses[Math.floor(Math.random()*responses.length)];
+    el.innerHTML += `
+      <div class="neg-msg left">
+        <div class="neg-msg-avatar" style="background:rgba(245,158,11,.15)">🤝</div>
+        <div>
+          <div class="neg-msg-bubble">${resp.replace(/\n/g,'<br>')}</div>
+          <div class="neg-msg-meta">谈判Agent · ${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</div>
+        </div>
+      </div>
+    `;
+    el.scrollTop = el.scrollHeight;
+    addActivity('negotiate','谈判策略分析完成');
+  },1500);
+}
+
+// ========== ACTIVITY FEED ==========
+function addActivity(agentId, text){
+  const agent = AGENTS.find(a=>a.id===agentId) || {icon:'⚙️',name:'系统',bg:'rgba(100,116,139,.15)'};
+  const now = new Date();
+  activities.unshift({ agent, text, time: now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}) });
+  if(activities.length>20) activities.pop();
+  renderActivities();
+}
+
+function renderActivities(){
+  const el = document.getElementById('activityFeed');
+  el.innerHTML = activities.slice(0,10).map(a=>`
+    <div class="activity-item">
+      <div class="activity-avatar" style="background:${a.agent.bg}">${a.agent.icon}</div>
+      <div class="activity-body">
+        <div class="activity-agent">${a.agent.name}</div>
+        <div class="activity-text">${a.text}</div>
+        <div class="activity-time">${a.time}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ========== SUGGESTIONS ==========
+function generateSuggestions(){
+  suggestions = [
+    { type:'risk', typeLabel:'风险提示', typeClass:'type-risk', agent:'风险Agent', text:'知识产权条款4.2中"通用技术方案"定义模糊，建议增加精确定义以避免后续争议。当前风险评分：82/100。' },
+    { type:'legal', typeLabel:'法律建议', typeClass:'type-legal', agent:'法务Agent', text:'违约金条款可能被法院调减。建议修改为"以实际损失为基础，上限不超过30%"并增加恶意违约加重条款。' },
+    { type:'compliance', typeLabel:'合规建议', typeClass:'type-compliance', agent:'合规Agent', text:'缺少AI生成内容的伦理审查条款。根据《生成式AI服务管理暂行办法》，需增加内容标识、偏见审查和透明度义务。' },
+    { type:'improve', typeLabel:'优化建议', typeClass:'type-improve', agent:'起草Agent', text:'建议将付款条件与项目里程碑挂钩，替代当前的均等分四期支付方式，以更好地匹配交付节奏。' },
+    { type:'risk', typeLabel:'风险提示', typeClass:'type-risk', agent:'风险Agent', text:'数据安全条款中24小时通知时限过于紧张，行业惯例通常为72小时。建议协商调整为48小时。' }
+  ];
+  renderSuggestions();
+}
+
+function renderSuggestions(){
+  const el = document.getElementById('panelSuggestions');
+  el.innerHTML = suggestions.map((s,i)=>`
+    <div class="suggestion-card">
+      <div class="suggestion-header">
+        <span class="suggestion-type ${s.typeClass}">${s.typeLabel}</span>
+        <span class="suggestion-agent">${s.agent}</span>
+      </div>
+      <div class="suggestion-text">${s.text}</div>
+      <div class="suggestion-actions">
+        <button class="suggestion-btn accept" onclick="acceptSuggestion(${i})">✓ 采纳</button>
+        <button class="suggestion-btn" onclick="dismissSuggestion(${i})">忽略</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function acceptSuggestion(i){
+  addActivity('system','✅ 已采纳建议：'+suggestions[i].text.substring(0,30)+'...');
+  suggestions.splice(i,1);
+  renderSuggestions();
+}
+function dismissSuggestion(i){
+  suggestions.splice(i,1);
+  renderSuggestions();
+}
+
+// ========== STATS ==========
+function renderStats(){
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-item">
+      <div class="stat-label">总体风险评分</div>
+      <div class="stat-value" style="color:var(--warning)">${currentContract.risk}</div>
+      <div class="stat-change down">↓ 较上版降低8分</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">条款总数</div>
+      <div class="stat-value">${currentContract.clauses.length}</div>
+      <div class="stat-change up">↑ 新增2条AI伦理条款</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">谈判轮次</div>
+      <div class="stat-value">3/6</div>
+      <div class="stat-change" style="color:var(--text3)">进度 50%</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">Agent分析次数</div>
+      <div class="stat-value">47</div>
+      <div class="stat-change up">↑ 今日+12</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">合规评分</div>
+      <div class="stat-value" style="color:var(--success)">82</div>
+      <div class="stat-change up">↑ 提升17分</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-label">对方接受概率</div>
+      <div class="stat-value" style="color:var(--accent)">78%</div>
+      <div class="stat-change up">↑ 较上轮+12%</div>
+    </div>
+  `;
+}
+
+// ========== MODAL ==========
+function openModal(){ document.getElementById('newContractModal').classList.add('active'); }
+function closeModal(){ document.getElementById('newContractModal').classList.remove('active'); }
+function createContract(){
+  const name = document.getElementById('newContractName').value || '新建合同';
+  closeModal();
+  addActivity('system','📝 新建合同：'+name+'，正在启动多Agent协作分析...');
+  startAnalysis();
+}
+
+// Init
+init();
+
+// Add initial activities
+setTimeout(()=>{
+  addActivity('legal','已完成合同v2.3版本法律审查');
+  addActivity('risk','风险评估报告已更新');
+  addActivity('comply','法规合规性检查完成');
+  addActivity('negotiate','第4轮谈判策略已生成');
+  addActivity('draft','合同结构调整建议已提交');
+},500);
+</script>
+</body>
+</html>
